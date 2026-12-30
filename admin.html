@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin — Glass World</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/admin.css">
+<script type="module" src="/admin.js"></script>
+</head>
+<body>
+  <template id="profile-help"><p class="profile-help">These details are public on the website and in assistant replies. Your admin sign-in email stays the same.</p></template>
+  <div id="app"></div>
+<dialog aria-labelledby="question"><h2 id="question"></h2><p id="explain"></p>
+<div class="actions"><button id="cancel">Cancel</button><button class="primary" id="accept">Confirm</button></div></dialog>
+  <div role="status" id="toast" aria-live="polite" hidden></div>
+</body></html>
