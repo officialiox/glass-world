@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "mkdir -p public/assets public/services && cp index.html admin.html *.css app.js admin.js assistant.js data.js public/ && cp services/*.js public/services/ && find . -maxdepth 1 -name 'snow*.js' -exec cp {} public/ + && find assets -regextype posix-extended -type f -iregex '.*\\.(glb|jpg|jpeg|png|webp|svg|avif|ico|woff2?|js|css)$' -exec cp --parents {} public/ +",
+  "buildCommand": "node scripts/vercel-build.js",
   "outputDirectory": "public",
   "functions": {
     "api/index.js": {
