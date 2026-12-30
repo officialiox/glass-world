@@ -1,1 +1,11 @@
-{"name":"glass-world","private":true,"type":"module","scripts":{"dev":"node server.js","start":"node server.js","setup:ai":"node setup-ai.js"}}
+{
+  "name": "glass-world",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "setup:ai": "node setup-ai.js"
+  },
+  "main": "server.js"
+}
