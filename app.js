@@ -90,7 +90,7 @@ function mountSnowfall() {
 }
 
 const $=q=>document.querySelector(q)
-const path=location.pathname.replace(/\/$/,'')||'/'
+let path=location.pathname.replace(/\/$/,'')||'/'
 let gallery,services,s,data,lastSnapshot
 document.body.textContent='Loading Glass World…'
 function loadContent(content){
@@ -142,17 +142,49 @@ const pages={
   '/contact':()=>`<div class="split"><section><small>Contact</small><h1>Get in touch</h1><div id="business-details">${businessDetails(data.contact || studio.contact)}</div></section>
  <form><label>Name<input autocomplete="name" required maxlength="100"></label><label>Phone<input type="tel" autocomplete="tel" required maxlength="24"></label><label>Email<input type="email" autocomplete="email" required></label><label>Project Details<textarea rows="5" required maxlength="3000"></textarea></label><button class="btn">Submit inquiry ${arrow}</button><p role="status">Your details will be sent to the studio.</p></form></div>`
 }
+function renderShell(){
 document.title=(routes[path]?routes[path]+' — ':'')+s.name
 document.body.classList.toggle('landing',path==='/')
 document.body.innerHTML=`<header>${logo}<button id="menu" aria-expanded="false" aria-controls="nav">Menu ☰</button><nav id="nav">${Object.entries(routes).slice(0,5).map(([url,title])=>`<a href="${url}" ${path===url?'aria-current="page"':''}>${title}</a>`).join('')}</nav></header>
 <main>${pages[path]()}</main>${path==='/'?'':`<footer>${logo}<div><a href="/privacy">Privacy Policy</a>　<a href="/admin">Admin</a></div></footer>`}<dialog aria-labelledby="title"></dialog>`
+}
+renderShell()
 function menu(open){
  $('#menu').setAttribute('aria-expanded',open)
  $('#menu').textContent=open?'Close ×':'Menu ☰'
 }
-$('#menu').onclick=()=>menu($('#menu').getAttribute('aria-expanded')==='false')
+function bindMenu(){
+  $('#menu').onclick=()=>menu($('#menu').getAttribute('aria-expanded')==='false')
+  $('main').addEventListener('click',()=>menu(false))
+}
+bindMenu()
 document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)})
-$('main').addEventListener('click',()=>menu(false))
+// Keep the user activation and audio element alive when entering the studio.
+if (path === '/') {
+  document.addEventListener('click', event => {
+    const enter = event.target.closest?.('.welcome a[href="/home"]')
+    if (!enter || event.defaultPrevented || event.button !== 0 ||
+        event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    history.pushState(null, '', '/home')
+    path = '/home'
+    const assistant = document.querySelector('[data-concierge-host]')
+    const snow = document.getElementById('snowfall')
+    renderShell()
+    bindMenu()
+    wireContent()
+    if (startupError) notice(startupError)
+    window.scrollTo(0, 0)
+    if (assistant) document.body.append(assistant)
+    else mountAssistant()
+    if (snow) document.body.append(snow)
+    else mountSnowfall()
+    window.dispatchEvent(new Event('concierge-entry'))
+    window.addEventListener('popstate', () => {
+      if (location.pathname !== '/home') location.reload()
+    })
+  })
+}
 function wireContent(){
 if(!s.offers.length && $('#offer')) $('aside').remove()
 if($('#offer')){

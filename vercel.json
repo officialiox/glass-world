@@ -5,7 +5,7 @@
   "outputDirectory": "public",
   "functions": {
     "api/index.js": {
-      "includeFiles": "{*.html,*.css,app.js,admin.js,assistant.js,data.js,snow*.js,services/*.js,assets/**/*.js}"
+      "includeFiles": "{*.html,*.css,app.js,admin.js,assistant.js,data.js,snow*.js,services/*.js,assets/**/*.js,assets/rabbit-greeting.mp3}"
     }
   },
   "headers": [

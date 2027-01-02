@@ -12,7 +12,9 @@ const voiceConfig = {
 
 function mountVoice(dialog) {
   const synth = window.speechSynthesis
-  const supported = !!(synth && window.SpeechSynthesisUtterance)
+  const supported = !!(window.Audio || (synth && window.SpeechSynthesisUtterance))
+  const audio = window.Audio ? new Audio() : null
+  let request = null, source = null
   let enabled = supported, current = null, speaking = false, thinking = false
   let lastText = voiceConfig.greeting
   const toggle = document.createElement('button')
@@ -31,17 +33,60 @@ function mountVoice(dialog) {
     dialog.dispatchEvent(new CustomEvent('concierge-state', {detail:{speaking, thinking, reply}}))
   }
   function stop() {
+    request?.abort()
+    request = null
+    if (audio && source) {
+      audio.onplay = audio.onpause = audio.onended = null
+      audio.pause()
+      audio.removeAttribute('src')
+      audio.load()
+    }
+    if (source) URL.revokeObjectURL(source)
+    source = null
     const pending = current
     current = null
     speaking = false
     if (pending) synth.cancel()
     update()
   }
-  function speak(text, reply = true) {
-    if (!text || !dialog.open) return
+  async function speak(text, reply = true) {
+    if (!text || (reply && !dialog.open)) return
     lastText = text
     if (!enabled) return
     stop()
+    const job = new AbortController()
+    request = job
+    const timeout = setTimeout(() => job.abort(), 16000)
+    try {
+      const response = await fetch('/api/tts', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(reply ? {text} : {welcome:true}),
+        signal:job.signal
+      })
+      if (!response.ok || !response.headers.get('content-type')?.startsWith('audio/')) throw Error()
+      const blob = await response.blob()
+      if (request !== job || !audio) throw Error()
+      source = URL.createObjectURL(blob)
+      audio.src = source
+      audio.onplay = () => {
+        if (request !== job) return
+        speaking = true
+        update(reply)
+      }
+      audio.onpause = audio.onended = () => {
+        if (request !== job || !audio.paused) return
+        speaking = false
+        update()
+      }
+      await audio.play()
+      return
+    } catch {
+      if (request !== job) return
+      stop()
+    } finally {
+      clearTimeout(timeout)
+    }
+    if (!synth || !window.SpeechSynthesisUtterance) return
     try {
       const line = new SpeechSynthesisUtterance(text)
       const english = synth.getVoices().filter(v => /^en(-|_|$)/i.test(v.lang))
@@ -72,15 +117,45 @@ function mountVoice(dialog) {
   }
   function setEnabled(value) {
     enabled = value
+    try { sessionStorage.setItem('gw.concierge.muted', enabled ? '0' : '1') } catch {}
     icon(toggle, enabled, enabled ? 'Mute voice' : 'Unmute voice')
     if (!enabled) stop()
   }
-  setEnabled(supported)
+  const greetedKey = 'gw.concierge.welcomed'
+  let welcomed = false, muted = false
+  try {
+    welcomed = sessionStorage.getItem(greetedKey) === '1'
+    muted = sessionStorage.getItem('gw.concierge.muted') === '1'
+  } catch {}
+  setEnabled(supported && !muted)
+
+  // Prime the same media element synchronously inside the visitor gesture.
+  let unlocked = false
+  function unlock() {
+    if (!audio || !enabled || unlocked || request || speaking) return
+    unlocked = true
+    audio.src = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQIAAACAgA=='
+    audio.play().catch(() => { unlocked = false })
+  }
+  function welcomeOnce() {
+    unlock()
+    if (welcomed || !enabled || thinking || request) return
+    welcomed = true
+    try { sessionStorage.setItem(greetedKey,'1') } catch {}
+    dialog.dispatchEvent(new Event('concierge-greet'))
+    speak(voiceConfig.greeting, false)
+  }
+  window.addEventListener('click', event => {
+    if (/^\/home\/?$/.test(location.pathname) && !dialog.open && !event.composedPath().some(el=>el.id==='dismiss')) welcomeOnce()
+  }, true)
+  window.addEventListener('concierge-entry', welcomeOnce)
+  dialog.addEventListener('assistant-open', welcomeOnce)
   toggle.onclick = () => {
     setEnabled(!enabled)
     if (enabled && !thinking) speak(lastText, lastText !== voiceConfig.greeting)
   }
-  dialog.addEventListener('assistant-open', () => speak(voiceConfig.greeting, false))
+  dialog.addEventListener('click', unlock, true)
+  dialog.addEventListener('submit', unlock, true)
   dialog.addEventListener('close', stop)
   window.addEventListener('pagehide', stop)
   return {
@@ -153,7 +228,11 @@ async function mountRabbit(root, dialog) {
     refresh()
   })
   dialog.addEventListener('assistant-open', () => {
-    greeting = header
+    greeting = speaking ? null : header
+    refresh()
+  })
+  dialog.addEventListener('concierge-greet', () => {
+    greeting = dialog.open ? header : trigger
     refresh()
   })
   dialog.addEventListener('close', () => {
@@ -222,6 +301,7 @@ async function mountRabbit(root, dialog) {
 
 export function mountAssistant() {
   const host = document.createElement('div')
+  host.dataset.conciergeHost = ''
   const root = host.attachShadow({mode:'open'})
   const $ = selector => root.querySelector(selector)
   root.innerHTML = '<link rel="stylesheet" href="/assistant.css">' +

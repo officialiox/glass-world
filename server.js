@@ -33,10 +33,12 @@ if(!externallyManaged)watchFile(envPath,{interval:1000,persistent:false},async()
 })
 
 const types = {html:'text/html',js:'text/javascript',css:'text/css',jpg:'image/jpeg',webp:'image/webp',glb:'model/gltf-binary'}
+import { tts } from './tts.js'
 import { pathToFileURL } from 'node:url'
 
 export default async function handler(req,res){
   const path=req.url.split('?')[0].replace(/\/$/,'') || '/'
+  if(path==='/api/tts')return tts(req,res)
   if(path==='/api/assistant')return answer(req,res)
   if(path==='/config.json'){
     res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'})
